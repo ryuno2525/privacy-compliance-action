@@ -1,0 +1,106 @@
+name: 'Privacy Policy Compliance Check'
+description: 'Scan your website for GDPR/CCPA privacy policy compliance. Get a score, grade, and detailed breakdown.'
+author: 'PolicyForge'
+
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  url:
+    description: 'The website URL to scan (e.g., https://example.com)'
+    required: true
+  threshold:
+    description: 'Minimum score (0-100) to pass. Action fails if score is below this.'
+    required: false
+    default: '0'
+
+outputs:
+  score:
+    description: 'Compliance score (0-100)'
+    value: ${{ steps.scan.outputs.score }}
+  grade:
+    description: 'Letter grade (A-F)'
+    value: ${{ steps.scan.outputs.grade }}
+  passed:
+    description: 'Number of checks passed'
+    value: ${{ steps.scan.outputs.passed }}
+  total:
+    description: 'Total number of checks'
+    value: ${{ steps.scan.outputs.total }}
+  policy-found:
+    description: 'Whether a privacy policy was found'
+    value: ${{ steps.scan.outputs.policy_found }}
+  badge-url:
+    description: 'URL for a compliance badge you can add to your README'
+    value: ${{ steps.scan.outputs.badge_url }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Scan website for privacy compliance
+      id: scan
+      shell: bash
+      run: |
+        URL="${{ inputs.url }}"
+        THRESHOLD="${{ inputs.threshold }}"
+
+        echo "🔍 Scanning $URL for privacy policy compliance..."
+        echo ""
+
+        # Call PolicyForge Score API
+        RESPONSE=$(curl -s "https://policyforge-one.vercel.app/api/score?url=$URL")
+
+        # Parse response
+        POLICY_FOUND=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('policyFound', False))" 2>/dev/null || echo "false")
+        SCORE=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('score', 0))" 2>/dev/null || echo "0")
+        GRADE=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('grade', 'F'))" 2>/dev/null || echo "F")
+        PASSED=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('passed', 0))" 2>/dev/null || echo "0")
+        TOTAL=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('total', 10))" 2>/dev/null || echo "10")
+        DOMAIN=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('domain', ''))" 2>/dev/null || echo "")
+
+        # Set outputs
+        echo "score=$SCORE" >> $GITHUB_OUTPUT
+        echo "grade=$GRADE" >> $GITHUB_OUTPUT
+        echo "passed=$PASSED" >> $GITHUB_OUTPUT
+        echo "total=$TOTAL" >> $GITHUB_OUTPUT
+        echo "policy_found=$POLICY_FOUND" >> $GITHUB_OUTPUT
+        echo "badge_url=https://policyforge-one.vercel.app/api/badge?score=$SCORE&grade=$GRADE" >> $GITHUB_OUTPUT
+
+        # Print results
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "📊 Privacy Compliance Report"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "🌐 Domain:    $DOMAIN"
+        echo "📋 Policy:    $([ "$POLICY_FOUND" = "True" ] && echo '✅ Found' || echo '❌ Not Found')"
+        echo "📊 Score:     $SCORE/100"
+        echo "🏆 Grade:     $GRADE"
+        echo "✅ Passed:    $PASSED/$TOTAL checks"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+        if [ "$POLICY_FOUND" = "True" ]; then
+          echo ""
+          echo "Check details:"
+          echo "$RESPONSE" | python3 -c "
+        import sys, json
+        data = json.load(sys.stdin)
+        for check in data.get('checks', []):
+            icon = '✅' if check['passed'] else '❌'
+            print(f\"  {icon} {check['name']}\")
+        " 2>/dev/null || true
+        fi
+
+        echo ""
+        echo "🔗 Full report: https://policyforge-one.vercel.app/check"
+        echo "🛡️ Fix issues: https://policyforge-one.vercel.app"
+        echo ""
+
+        # Check threshold
+        if [ "$SCORE" -lt "$THRESHOLD" ]; then
+          echo "❌ FAILED: Score $SCORE is below threshold $THRESHOLD"
+          exit 1
+        else
+          if [ "$THRESHOLD" -gt "0" ]; then
+            echo "✅ PASSED: Score $SCORE meets threshold $THRESHOLD"
+          fi
+        fi
