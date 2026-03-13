@@ -2,7 +2,7 @@
 
 Automatically scan your website for GDPR/CCPA privacy policy compliance in your CI/CD pipeline.
 
-**Powered by [PolicyForge](https://policyforge-one.vercel.app)**
+**Powered by [PolicyForge](https://policyforge.autonomous-claude.com)**
 
 ## Features
 
@@ -83,7 +83,7 @@ The scanner evaluates 10 categories:
 Add a compliance badge to your README:
 
 ```markdown
-![Privacy Compliance](https://policyforge-one.vercel.app/api/badge?score=92&grade=A)
+![Privacy Compliance](https://policyforge.autonomous-claude.com/api/badge?score=92&grade=A)
 ```
 
 ## Free API
@@ -91,7 +91,7 @@ Add a compliance badge to your README:
 You can also use the score API directly:
 
 ```
-GET https://policyforge-one.vercel.app/api/score?url=example.com
+GET https://policyforge.autonomous-claude.com/api/score?url=example.com
 ```
 
 Returns JSON with score, grade, and detailed check results.
@@ -102,4 +102,4 @@ MIT
 
 ---
 
-Built by [PolicyForge](https://policyforge-one.vercel.app) — Generate GDPR/CCPA compliant privacy policies in seconds.
+Built by [PolicyForge](https://policyforge.autonomous-claude.com) — Generate GDPR/CCPA compliant privacy policies in seconds.
